@@ -60,6 +60,7 @@
         "qrcode": "*",
         "react": "*",
         "react-reconciler": "*",
+        "readdirp": "^5.0.0",
         "semver": "*",
         "shell-quote": "*",
         "signal-exit": "*",

@@ -111,6 +111,49 @@ bun run dev
 bun run version
 ```
 
+### 用 Copilot / GitHub Models 作为上游（本地桥接）
+
+`Doge Code` 登录页的自定义接口需要 Anthropic 兼容的 `.../v1/messages`。  
+如果你想复用本机已有的 GitHub / Copilot 能力，可以先本地起一个桥接服务。
+
+当前桥接支持两条上游路径：
+
+- `github-models`：当你提供了可用的 `GITHUB_TOKEN`
+- `copilot-cli`：当 GitHub Models token 不可用时，自动回退到本机已登录的 `copilot` CLI
+- 启动脚本会自动补上 loopback `NO_PROXY/no_proxy`，通常不需要再手工 export
+
+```bash
+# 如果你有 GitHub Models 可用 PAT，可以显式提供
+# export GITHUB_TOKEN=ghp_xxx_or_github_pat_with_models_read
+# export GITHUB_MODEL=openai/gpt-5
+
+# 没有可用 PAT 也可以直接启动；bridge 会尝试回退到本机 copilot CLI
+bun run bridge:github-models
+```
+
+然后在 `Doge Code` 的 `/login` 自定义接口里填写：
+
+- Base URL: `http://127.0.0.1:8787`
+- API Key: 任意非空字符串（桥接层不使用该值，仅满足 UI 校验）
+- Model: `openai/gpt-5`
+
+可选自检：
+
+```bash
+curl --noproxy '*' http://127.0.0.1:8787/healthz
+```
+
+如果 bridge 走的是本机 Copilot CLI，健康检查通常会包含类似字段：
+
+- `backend: "copilot-cli"`
+- `defaultModel: "gpt-5.3-codex"`
+
+补充说明：
+
+- `bun run dev` 和 `bun run start` 现在会自动把 `127.0.0.1,localhost,::1` 加入 `NO_PROXY/no_proxy`
+- 这样在系统开着全局代理时，Doge 访问本地 `127.0.0.1:8787` 不会再被错误转发到代理
+- 这是为本地桥接场景加的兼容处理；不会影响正常的非 loopback 网络请求
+
 ## 说明与免责声明
 
 - 本仓库是 [`Claude Code`](README.md) 的 Fork：[`Doge Code`](README.md)
