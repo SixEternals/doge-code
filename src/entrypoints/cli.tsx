@@ -90,6 +90,13 @@ async function main(): Promise<void> {
     } = await import('../utils/computerUse/mcpServer.js');
     await runComputerUseMcpServer();
     return;
+  } else if (process.argv[2] === '--feishu-channel-mcp') {
+    profileCheckpoint('cli_feishu_channel_mcp_path');
+    const {
+      runFeishuChannelMcpServer
+    } = await import('../utils/feishuChannel/mcpServer.js');
+    await runFeishuChannelMcpServer();
+    return;
   }
 
   // Fast-path for `--daemon-worker=<kind>` (internal — supervisor spawns this).

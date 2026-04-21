@@ -171,8 +171,9 @@ import { useAppState, useSetAppState, useAppStateStore } from '../state/AppState
 import type { ContentBlockParam, ImageBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs';
 import type { ProcessUserInputContext } from '../utils/processUserInput/processUserInput.js';
 import type { PastedContent } from '../utils/config.js';
+import { getFeishuChatSessionBinding, setFeishuChatSessionBinding } from '../utils/feishuChannel/chatSessionRouter.js';
 import { copyPlanForFork, copyPlanForResume, getPlanSlug, setPlanSlug } from '../utils/plans.js';
-import { clearSessionMetadata, resetSessionFilePointer, adoptResumedSessionFile, removeTranscriptMessage, restoreSessionMetadata, getCurrentSessionTitle, isEphemeralToolProgress, isLoggableMessage, saveWorktreeState, getAgentTranscript } from '../utils/sessionStorage.js';
+import { clearSessionMetadata, resetSessionFilePointer, adoptResumedSessionFile, removeTranscriptMessage, restoreSessionMetadata, getCurrentSessionTitle, isEphemeralToolProgress, isLoggableMessage, saveWorktreeState, getAgentTranscript, getProjectDir, loadTranscriptFromFile } from '../utils/sessionStorage.js';
 import { deserializeMessages } from '../utils/conversationRecovery.js';
 import { extractReadFilesFromMessages, extractBashToolsFromMessages } from '../utils/queryHelpers.js';
 import { resetMicrocompactState } from '../services/compact/microCompact.js';
@@ -3094,7 +3095,7 @@ export function REPL({
       }
 
       // Atomically: clear initial message, set permission mode and rules, and store plan for verification
-      const shouldStorePlanForVerification = initialMsg.message.planContent && "external" === 'ant' && isEnvTruthy(undefined);
+      const shouldStorePlanForVerification = !!initialMsg.message.planContent && isEnvTruthy(process.env.CLAUDE_CODE_VERIFY_PLAN);
       setAppState(prev => {
         // Build and apply permission updates (mode + allowedPrompts rules)
         let updatedToolPermissionContext = initialMsg.mode ? applyPermissionUpdates(prev.toolPermissionContext, buildPermissionUpdates(initialMsg.mode, initialMsg.allowedPrompts)) : prev.toolPermissionContext;
@@ -3906,7 +3907,61 @@ export function REPL({
 
   // Process queued commands when query completes and queue has items
 
+  const ensureQueuedSessionContext = useCallback(async (queuedCommands: QueuedCommand[]) => {
+    const feishuChatId = queuedCommands[0]?.feishuChatId
+    if (!feishuChatId) {
+      return
+    }
+
+    const persistedBinding = await getFeishuChatSessionBinding(feishuChatId)
+    const binding =
+      persistedBinding ??
+      (queuedCommands[0]?.targetSessionId
+        ? {
+            sessionId: queuedCommands[0].targetSessionId!,
+            createdAt: '',
+            updatedAt: '',
+          }
+        : null)
+
+    if (binding?.sessionId === getSessionId()) {
+      return
+    }
+
+    if (binding?.sessionId) {
+      try {
+        const transcriptPath = join(
+          getProjectDir(getProjectRoot()),
+          `${binding.sessionId}.jsonl`,
+        )
+        const log = await loadTranscriptFromFile(transcriptPath)
+        await resume(binding.sessionId as UUID, log, 'resume')
+        return
+      } catch (error) {
+        logError(error)
+      }
+    }
+
+    const { clearConversation } = await import('../commands/clear/conversation.js')
+    await clearConversation({
+      setMessages,
+      readFileState: readFileState.current,
+      discoveredSkillNames: discoveredSkillNamesRef.current,
+      loadedNestedMemoryPaths: loadedNestedMemoryPathsRef.current,
+      getAppState: () => store.getState(),
+      setAppState,
+      setConversationId,
+    })
+    haikuTitleAttemptedRef.current = false
+    setHaikuTitle(undefined)
+    bashTools.current.clear()
+    bashToolsProcessedIdx.current = 0
+
+    await setFeishuChatSessionBinding(feishuChatId, getSessionId())
+  }, [resume, setMessages, store, setAppState, setConversationId, setHaikuTitle]);
+
   const executeQueuedInput = useCallback(async (queuedCommands: QueuedCommand[]) => {
+    await ensureQueuedSessionContext(queuedCommands)
     await handlePromptSubmit({
       helpers: {
         setCursorOffset: () => {},
@@ -3919,7 +3974,7 @@ export function REPL({
       setPastedContents: () => {},
       setToolJSX,
       getToolUseContext,
-      messages,
+      messages: messagesRef.current,
       mainLoopModel,
       ideSelection,
       setUserInputOnProcessing,
@@ -3933,7 +3988,7 @@ export function REPL({
       setMessages,
       queuedCommands
     });
-  }, [queryGuard, commands, setToolJSX, getToolUseContext, messages, mainLoopModel, ideSelection, setUserInputOnProcessing, canUseTool, setAbortController, onQuery, addNotification, setAppState, onBeforeQuery]);
+  }, [queryGuard, commands, setToolJSX, getToolUseContext, mainLoopModel, ideSelection, setUserInputOnProcessing, canUseTool, setAbortController, onQuery, addNotification, setAppState, onBeforeQuery, ensureQueuedSessionContext]);
   useQueueProcessor({
     executeQueuedInput,
     hasActiveLocalJsxUI: isShowingLocalJSXCommand,

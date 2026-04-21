@@ -14,6 +14,7 @@ import type {
   QueuePriority,
 } from '../types/textInputTypes.js'
 import type { PastedContent } from './config.js'
+import { isDogeChannelSupportEnabled } from './feishuChannel/setup.js'
 import { extractTextContent } from './messages.js'
 import { objectGroupBy } from './objectGroupBy.js'
 import { recordQueueOperation } from './sessionStorage.js'
@@ -367,7 +368,9 @@ export function isQueuedCommandEditable(cmd: QueuedCommand): boolean {
  */
 export function isQueuedCommandVisible(cmd: QueuedCommand): boolean {
   if (
-    (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
+    (feature('KAIROS') ||
+      feature('KAIROS_CHANNELS') ||
+      isDogeChannelSupportEnabled()) &&
     cmd.origin?.kind === 'channel'
   )
     return true

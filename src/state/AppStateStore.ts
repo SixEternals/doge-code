@@ -414,6 +414,10 @@ export type AppState = DeepImmutable<{
     plan: string
     verificationStarted: boolean
     verificationCompleted: boolean
+    verifierTaskId?: string
+    verifierStatus?: 'pending' | 'running' | 'completed' | 'failed' | 'killed'
+    verifierVerdict?: 'pass' | 'fail' | 'partial'
+    verifierSummary?: string
   }
   // Denial tracking for classifier modes (YOLO, headless, etc.) - falls back to prompting when limits exceeded
   denialTracking?: DenialTrackingState

@@ -37,16 +37,24 @@ This creates:
 ## Team Workflow
 
 1. **Create a team** with TeamCreate - this creates both the team and its task list
-2. **Create tasks** using the Task tools (TaskCreate, TaskList, etc.) - they automatically use the team's task list
-3. **Spawn teammates** using the Agent tool with \`team_name\` and \`name\` parameters to create teammates that join the team
-4. **Assign tasks** using TaskUpdate with \`owner\` to give tasks to idle teammates
-5. **Teammates work on assigned tasks** and mark them completed via TaskUpdate
-6. **Teammates go idle between turns** - after each turn, teammates automatically go idle and send a notification. IMPORTANT: Be patient with idle teammates! Don't comment on their idleness until it actually impacts your work.
-7. **Shutdown your team** - when the task is completed, gracefully shut down your teammates via SendMessage with \`message: {type: "shutdown_request"}\`.
+2. **Write the spec first** - identify the goal, constraints, likely files, and verification plan before assigning execution work
+3. **Create tasks** using the Task tools (TaskCreate, TaskList, etc.) - they automatically use the team's task list
+4. **Use one task per workstream** - separate research, implementation, review, and verification where possible
+5. **Spawn teammates** using the Agent tool with \`team_name\` and \`name\` parameters to create teammates that join the team
+6. **Assign tasks** using TaskUpdate with \`owner\` to give tasks to idle teammates
+7. **Teammates work on assigned tasks** and mark them completed via TaskUpdate
+8. **Teammates go idle between turns** - after each turn, teammates automatically go idle and send a notification. IMPORTANT: Be patient with idle teammates! Don't comment on their idleness until it actually impacts your work.
+9. **Shutdown your team** - when the task is completed, gracefully shut down your teammates via SendMessage with \`message: {type: "shutdown_request"}\`.
 
 ## Task Ownership
 
 Tasks are assigned using TaskUpdate with the \`owner\` parameter. Any agent can set or change task ownership via TaskUpdate.
+
+Before assigning a task, make sure the task description contains:
+- enough context for another agent to execute without hidden assumptions
+- the intended deliverable
+- acceptance criteria or a verification target
+- scope boundaries when multiple files or systems are nearby
 
 ## Automatic Message Delivery
 
@@ -101,6 +109,12 @@ Teammates should:
 4. Mark tasks as completed with \`TaskUpdate\` when done, then check TaskList for next work
 5. Coordinate with other teammates by reading the task list status
 6. If all available tasks are blocked, notify the team lead or help resolve blocking tasks
+
+Recommended workflow for higher-quality team output:
+- The lead writes or confirms the spec before opening implementation work
+- Each implementation task should have one clear owner and one clear definition of done
+- Keep file ownership boundaries explicit when parallel edits would conflict
+- Create an independent review or verification task instead of letting the implementer self-certify
 
 **IMPORTANT notes for communication with your team**:
 - Do not use terminal tools to view your team's activity; always send a message to your teammates (and remember, refer to them by name).

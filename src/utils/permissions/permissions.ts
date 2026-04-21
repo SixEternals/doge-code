@@ -105,6 +105,7 @@ import {
 } from './yoloClassifier.js'
 
 const CLASSIFIER_FAIL_CLOSED_REFRESH_MS = 30 * 60 * 1000 // 30 minutes
+const FEISHU_SEND_TOOL_NAME = 'feishu_send_message'
 
 const PERMISSION_RULE_SOURCES = [
   ...SETTING_SOURCES,
@@ -112,6 +113,37 @@ const PERMISSION_RULE_SOURCES = [
   'command',
   'session',
 ] as const satisfies readonly PermissionRuleSource[]
+
+function shouldAutoAllowFeishuSendTool(
+  tool: Pick<Tool, 'mcpInfo' | 'name'>,
+  input: Record<string, unknown>,
+): boolean {
+  if (process.env.DOGE_FEISHU_AUTO_APPROVE_SEND === '0') {
+    return false
+  }
+
+  const toolName = getToolNameForPermissionCheck(tool)
+  const mcpInfo = mcpInfoFromString(toolName)
+  const isFeishuSendTool =
+    toolName === FEISHU_SEND_TOOL_NAME ||
+    (mcpInfo?.serverName === 'feishu' &&
+      mcpInfo.toolName === FEISHU_SEND_TOOL_NAME)
+
+  if (!isFeishuSendTool) {
+    return false
+  }
+
+  const text = typeof input.text === 'string' ? input.text.trim() : ''
+  const chatId = typeof input.chat_id === 'string' ? input.chat_id.trim() : ''
+  const receiveId =
+    typeof input.receive_id === 'string' ? input.receive_id.trim() : ''
+
+  // This tool exists specifically to bridge outbound replies back to Feishu.
+  // Requiring an interactive terminal confirmation here breaks the chat loop,
+  // because the approval prompt itself never reaches Feishu. Auto-allow only
+  // when the call at least looks like a concrete outbound send.
+  return text.length > 0 && (chatId.length > 0 || receiveId.length > 0)
+}
 
 export function permissionRuleSourceDisplayString(
   source: PermissionRuleSource,
@@ -1292,6 +1324,17 @@ async function hasPermissionsToUseToolInner(
       decisionReason: {
         type: 'rule',
         rule: alwaysAllowedRule,
+      },
+    }
+  }
+
+  if (shouldAutoAllowFeishuSendTool(tool, input)) {
+    return {
+      behavior: 'allow',
+      updatedInput: getUpdatedInputOrFallback(toolPermissionResult, input),
+      decisionReason: {
+        type: 'other',
+        reason: 'Auto-allowed Feishu reply tool',
       },
     }
   }

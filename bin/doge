@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DOGE_HOME="${DOGE_HOME:-/root/code1/others/doge-code}"
+
+if [[ ! -d "$DOGE_HOME" ]]; then
+  echo "DOGE_HOME does not exist: $DOGE_HOME" >&2
+  exit 1
+fi
+
+cd "$DOGE_HOME"
+
+case "${1-}" in
+  "")
+    exec bun run dev
+    ;;
+  --yolo|yolo)
+    shift
+    exec bun run dev -- --dangerously-skip-permissions --permission-mode bypassPermissions "$@"
+    ;;
+  --allow-yolo|allow-yolo)
+    shift
+    exec bun run dev -- --allow-dangerously-skip-permissions "$@"
+    ;;
+  --feishu|feishu)
+    shift
+    exec bun run dev -- --channels server:feishu "$@"
+    ;;
+  bridge)
+    shift
+    exec bun run bridge:codex "$@"
+    ;;
+  feishu-mcp)
+    shift
+    exec bun run feishu:mcp "$@"
+    ;;
+  version|--version|-v)
+    shift || true
+    exec bun run version "$@"
+    ;;
+  *)
+    exec bun run dev -- "$@"
+    ;;
+esac

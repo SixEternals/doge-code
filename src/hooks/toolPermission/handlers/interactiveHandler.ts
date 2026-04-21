@@ -25,6 +25,7 @@ import {
   setYoloClassifierApproval,
 } from '../../../utils/classifierApprovals.js'
 import { errorMessage } from '../../../utils/errors.js'
+import { isDogeChannelSupportEnabled } from '../../../utils/feishuChannel/setup.js'
 import type { PermissionDecision } from '../../../utils/permissions/PermissionResult.js'
 import type { PermissionUpdate } from '../../../utils/permissions/PermissionUpdateSchema.js'
 import { hasPermissionsToUseTool } from '../../../utils/permissions/permissions.js'
@@ -314,7 +315,9 @@ function handleInteractivePermission(
   // the subscription never fires and another racer wins. Graceful degradation
   // — the local dialog is always there as the floor.
   if (
-    (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
+    (feature('KAIROS') ||
+      feature('KAIROS_CHANNELS') ||
+      isDogeChannelSupportEnabled()) &&
     channelCallbacks &&
     !ctx.tool.requiresUserInteraction?.()
   ) {

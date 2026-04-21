@@ -75,8 +75,13 @@ export function processQueueIfReady({
 
   // Drain all non-slash-command items with the same mode at once.
   const targetMode = next.mode
+  const targetSessionRoutingKey = next.sessionRoutingKey
   const commands = dequeueAllMatching(
-    cmd => isMainThread(cmd) && !isSlashCommand(cmd) && cmd.mode === targetMode,
+    cmd =>
+      isMainThread(cmd) &&
+      !isSlashCommand(cmd) &&
+      cmd.mode === targetMode &&
+      cmd.sessionRoutingKey === targetSessionRoutingKey,
   )
   if (commands.length === 0) {
     return { processed: false }

@@ -355,6 +355,22 @@ export type QueuedCommand = {
    * unified the queue but lost the isolation the dual-queue accidentally had).
    */
   agentId?: AgentId
+  /**
+   * Queue batching key for commands that must run inside the same session
+   * context. Used by channel integrations to keep different remote chats from
+   * being coalesced into one prompt batch.
+   */
+  sessionRoutingKey?: string
+  /**
+   * Feishu chat binding metadata. When present, the REPL auto-resumes the
+   * mapped session for this chat before executing the command batch.
+   */
+  feishuChatId?: string
+  /**
+   * Best-effort cached session target resolved at enqueue time. The REPL still
+   * re-checks persistent routing before execution in case the mapping changed.
+   */
+  targetSessionId?: UUID
 }
 
 /**

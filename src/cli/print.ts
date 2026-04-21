@@ -85,6 +85,7 @@ import {
   isChannelAllowlisted,
   isChannelsEnabled,
 } from 'src/services/mcp/channelAllowlist.js'
+import { isDogeChannelSupportEnabled } from 'src/utils/feishuChannel/setup.js'
 import { parsePluginIdentifier } from 'src/utils/plugins/pluginIdentifier.js'
 import { validateUuid } from 'src/utils/uuid.js'
 import { fromArray } from 'src/utils/generators.js'
@@ -1670,15 +1671,20 @@ function runHeadlessStreaming(
       // handler re-runs the full gate); just avoids dead buttons.
       let capabilities: { experimental?: Record<string, unknown> } | undefined
       if (
-        (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
+        (feature('KAIROS') ||
+          feature('KAIROS_CHANNELS') ||
+          isDogeChannelSupportEnabled()) &&
         connection.type === 'connected' &&
         connection.capabilities.experimental
       ) {
         const exp = { ...connection.capabilities.experimental }
         if (
           exp['claude/channel'] &&
-          (!isChannelsEnabled() ||
-            !isChannelAllowlisted(connection.config.pluginSource))
+          !(
+            isDogeChannelSupportEnabled() ||
+            (isChannelsEnabled() &&
+              isChannelAllowlisted(connection.config.pluginSource))
+          )
         ) {
           delete exp['claude/channel']
         }
@@ -4671,7 +4677,11 @@ function handleChannelEnable(
       response: { subtype: 'error', request_id: requestId, error },
     })
 
-  if (!(feature('KAIROS') || feature('KAIROS_CHANNELS'))) {
+  if (
+    !feature('KAIROS') &&
+    !feature('KAIROS_CHANNELS') &&
+    !isDogeChannelSupportEnabled()
+  ) {
     return respondError('channels feature not available in this build')
   }
 
@@ -4786,7 +4796,12 @@ function handleChannelEnable(
 function reregisterChannelHandlerAfterReconnect(
   connection: MCPServerConnection,
 ): void {
-  if (!(feature('KAIROS') || feature('KAIROS_CHANNELS'))) return
+  if (
+    !feature('KAIROS') &&
+    !feature('KAIROS_CHANNELS') &&
+    !isDogeChannelSupportEnabled()
+  )
+    return
   if (connection.type !== 'connected') return
 
   const gate = gateChannelServer(

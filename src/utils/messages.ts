@@ -29,6 +29,7 @@ import {
   checkStatsigFeatureGate_CACHED_MAY_BE_STALE,
   getFeatureValue_CACHED_MAY_BE_STALE,
 } from '../services/analytics/growthbook.js'
+import { isDogeChannelSupportEnabled } from './feishuChannel/setup.js'
 import {
   getImageTooLargeErrorMessage,
   getPdfInvalidErrorMessage,
@@ -74,6 +75,7 @@ import type {
 import { isAdvisorBlock } from './advisor.js'
 import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 import { count } from './array.js'
+import { isEnvTruthy } from './envUtils.js'
 import {
   type Attachment,
   type HookAttachment,
@@ -3273,13 +3275,23 @@ Example perspectives by task type:
 In the agent prompt:
 - Provide comprehensive background context from Phase 1 exploration including filenames and code path traces
 - Describe requirements and constraints
-- Request a detailed implementation plan
+- Request a detailed implementation spec and workstream plan
+
+The output of this phase should make the implementation legible to a fresh worker. It should identify:
+- the recommended approach
+- key files and reuse points
+- major risks and non-goals
+- proposed task boundaries or workstreams
+- acceptance criteria and verification strategy
 
 ### Phase 3: Review
 Goal: Review the plan(s) from Phase 2 and ensure alignment with the user's intentions.
 1. Read the critical files identified by agents to deepen your understanding
 2. Ensure that the plans align with the user's original request
-3. Use ${ASK_USER_QUESTION_TOOL_NAME} to clarify any remaining questions with the user
+3. Normalize the best ideas into a single recommended spec in your own words
+4. Break the work into bounded tasks or workstreams with dependencies when appropriate
+5. Make sure implementation and verification are distinct steps
+6. Use ${ASK_USER_QUESTION_TOOL_NAME} to clarify any remaining questions with the user
 
 ${getPlanPhase4Section()}
 
@@ -3359,10 +3371,12 @@ Start by quickly scanning a few key files to form an initial understanding of th
 ### Plan File Structure
 Your plan file should be divided into clear sections using markdown headers, based on the request. Fill out these sections as you go.
 - Begin with a **Context** section: explain why this change is being made — the problem or need it addresses, what prompted it, and the intended outcome
-- Include only your recommended approach, not all alternatives
+- Include a **Spec** section that states the recommended approach, not every alternative
+- Include a **Workstreams / Tasks** section for bounded execution units and dependencies
 - Ensure that the plan file is concise enough to scan quickly, but detailed enough to execute effectively
 - Include the paths of critical files to be modified
 - Reference existing functions and utilities you found that should be reused, with their file paths
+- Include an **Acceptance Criteria** section describing what must be true before the work is considered done
 - Include a verification section describing how to test the changes end-to-end (run the code, use MCP tools, run tests)
 
 ### When to Converge
@@ -4238,12 +4252,9 @@ You have exited auto mode. The user may now want to interact more directly. You 
       ])
     }
     case 'verify_plan_reminder': {
-      // Dead code elimination: CLAUDE_CODE_VERIFY_PLAN='false' in external builds, so === 'true' check allows Bun to eliminate the string
-      /* eslint-disable-next-line custom-rules/no-process-env-top-level */
-      const toolName =
-        process.env.CLAUDE_CODE_VERIFY_PLAN === 'true'
-          ? 'VerifyPlanExecution'
-          : ''
+      const toolName = isEnvTruthy(process.env.CLAUDE_CODE_VERIFY_PLAN)
+        ? 'VerifyPlanExecution'
+        : ''
       const content = `You have completed implementing the plan. Please call the "${toolName}" tool directly (NOT the ${AGENT_TOOL_NAME} tool or an agent) to verify that all plan items were completed correctly.`
       return wrapMessagesInSystemReminder([
         createUserMessage({ content, isMeta: true }),
@@ -4666,7 +4677,9 @@ export function shouldShowUserMessage(
     // should see what arrived. The <channel> tag in UserTextMessage handles
     // the actual rendering.
     if (
-      (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
+      (feature('KAIROS') ||
+        feature('KAIROS_CHANNELS') ||
+        isDogeChannelSupportEnabled()) &&
       message.origin?.kind === 'channel'
     )
       return true

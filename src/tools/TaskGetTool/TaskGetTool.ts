@@ -27,6 +27,7 @@ const outputSchema = lazySchema(() =>
         status: TaskStatusSchema(),
         blocks: z.array(z.string()),
         blockedBy: z.array(z.string()),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       })
       .nullable(),
   }),
@@ -92,6 +93,7 @@ export const TaskGetTool = buildTool({
           status: task.status,
           blocks: task.blocks,
           blockedBy: task.blockedBy,
+          metadata: task.metadata,
         },
       },
     }
@@ -111,6 +113,44 @@ export const TaskGetTool = buildTool({
       `Status: ${task.status}`,
       `Description: ${task.description}`,
     ]
+
+    const metadata = task.metadata ?? {}
+    const inScope = Array.isArray(metadata.inScope) ? metadata.inScope : []
+    const outOfScope = Array.isArray(metadata.outOfScope)
+      ? metadata.outOfScope
+      : []
+    const acceptanceCriteria = Array.isArray(metadata.acceptanceCriteria)
+      ? metadata.acceptanceCriteria
+      : []
+    const verificationNotes =
+      typeof metadata.verificationNotes === 'string'
+        ? metadata.verificationNotes
+        : undefined
+
+    if (inScope.length > 0) {
+      lines.push('In scope:')
+      for (const item of inScope) {
+        lines.push(`- ${String(item)}`)
+      }
+    }
+
+    if (outOfScope.length > 0) {
+      lines.push('Out of scope:')
+      for (const item of outOfScope) {
+        lines.push(`- ${String(item)}`)
+      }
+    }
+
+    if (acceptanceCriteria.length > 0) {
+      lines.push('Acceptance criteria:')
+      for (const item of acceptanceCriteria) {
+        lines.push(`- ${String(item)}`)
+      }
+    }
+
+    if (verificationNotes) {
+      lines.push(`Verification notes: ${verificationNotes}`)
+    }
 
     if (task.blockedBy.length > 0) {
       lines.push(`Blocked by: ${task.blockedBy.map(id => `#${id}`).join(', ')}`)

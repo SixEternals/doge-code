@@ -112,6 +112,16 @@ ${forkEnabled ? 'For fresh agents, terse' : 'Terse'} command-style prompts produ
 **Never delegate understanding.** Don't write "based on your findings, fix the bug" or "based on the research, implement it." Those phrases push synthesis onto the agent instead of doing it yourself. Write prompts that prove you understood: include file paths, line numbers, what specifically to change.
 `
 
+  const agentSelectionSection = `
+
+## Choosing the right agent
+
+- Use \`Supervisor\` when the task needs explicit spec-writing, task decomposition, multiple workstreams, or independent verification.
+- Use read-only agents like \`Explore\` and \`Plan\` for bounded discovery and design work.
+- Use general-purpose or other write-capable agents for a single focused implementation task after the spec is clear.
+- Use a fresh verifier for acceptance; don't let the implementation agent self-certify.
+`
+
   const forkExamples = `Example usage:
 
 <example>
@@ -149,6 +159,16 @@ ${AGENT_TOOL_NAME}({
   description: "Independent migration review",
   subagent_type: "code-reviewer",
   prompt: "Review migration 0042_user_schema.sql for safety. Context: we're adding a NOT NULL column to a 50M-row table. Existing rows get a backfill default. I want a second opinion on whether the backfill approach is safe under concurrent writes — I've checked locking behavior but want independent verification. Report: is this safe, and if not, what specifically breaks?"
+})
+</example>
+
+<example>
+user: "Refactor the auth flow, keep the CLI stable, and make sure we do a real acceptance pass before shipping."
+assistant: <thinking>This is multi-step and benefits from explicit orchestration. I'll use the Supervisor agent to produce a spec, break the work into tasks, and drive implementation plus verification.</thinking>
+${AGENT_TOOL_NAME}({
+  description: "Supervise auth refactor",
+  subagent_type: "Supervisor",
+  prompt: "Lead this task as a supervising engineer. Goal: refactor the auth flow while preserving existing CLI behavior. First produce a concise execution spec, identify workstreams and likely file boundaries, and decide what should be implemented vs independently verified. If the scope warrants it, create or refine a task breakdown before delegating focused implementation work."
 })
 </example>
 `
@@ -251,6 +271,7 @@ When NOT to use the ${AGENT_TOOL_NAME} tool:
   // Non-coordinator gets the full prompt with all sections
   return `${shared}
 ${whenNotToUseSection}
+${agentSelectionSection}
 
 Usage notes:
 - Always include a short description (3-5 words) summarizing what the agent will do${concurrencyNote}

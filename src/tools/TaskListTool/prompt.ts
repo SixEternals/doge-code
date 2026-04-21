@@ -20,8 +20,9 @@ When working as a teammate:
 1. After completing your current task, call TaskList to find available work
 2. Look for tasks with status 'pending', no owner, and empty blockedBy
 3. **Prefer tasks in ID order** (lowest ID first) when multiple tasks are available, as earlier tasks often set up context for later ones
-4. Claim an available task using TaskUpdate (set \`owner\` to your name), or wait for leader assignment
-5. If blocked, focus on unblocking tasks or notify the team lead
+4. Before claiming a task, make sure it is a single bounded workstream rather than a grab-bag of unrelated asks
+5. Claim an available task using TaskUpdate (set \`owner\` to your name), or wait for leader assignment
+6. If blocked, focus on unblocking tasks or notify the team lead
 `
     : ''
 
@@ -34,6 +35,7 @@ When working as a teammate:
 - To find tasks that are blocked and need dependencies resolved
 ${teammateUseCase}- After completing a task, to check for newly unblocked work or claim the next available task
 - **Prefer working on tasks in ID order** (lowest ID first) when multiple tasks are available, as earlier tasks often set up context for later ones
+- Prefer one owned task at a time unless the lead explicitly wants parallel ownership
 
 ## Output
 

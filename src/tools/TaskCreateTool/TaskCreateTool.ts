@@ -15,10 +15,65 @@ import { getAgentName, getTeamName } from '../../utils/teammate.js'
 import { TASK_CREATE_TOOL_NAME } from './constants.js'
 import { DESCRIPTION, getPrompt } from './prompt.js'
 
+function appendSection(
+  lines: string[],
+  title: string,
+  items: string[] | undefined,
+): void {
+  if (!items || items.length === 0) return
+  lines.push('', `${title}:`)
+  for (const item of items) {
+    lines.push(`- ${item}`)
+  }
+}
+
+function buildStructuredDescription(params: {
+  description: string
+  inScope?: string[]
+  outOfScope?: string[]
+  acceptanceCriteria?: string[]
+  verificationNotes?: string
+}): string {
+  const {
+    description,
+    inScope,
+    outOfScope,
+    acceptanceCriteria,
+    verificationNotes,
+  } = params
+
+  const lines = [description.trim()]
+  appendSection(lines, 'In scope', inScope)
+  appendSection(lines, 'Out of scope', outOfScope)
+  appendSection(lines, 'Acceptance criteria', acceptanceCriteria)
+
+  if (verificationNotes?.trim()) {
+    lines.push('', 'Verification notes:', verificationNotes.trim())
+  }
+
+  return lines.join('\n')
+}
+
 const inputSchema = lazySchema(() =>
   z.strictObject({
     subject: z.string().describe('A brief title for the task'),
     description: z.string().describe('What needs to be done'),
+    inScope: z
+      .array(z.string())
+      .optional()
+      .describe('Optional list of items that are explicitly in scope for this task'),
+    outOfScope: z
+      .array(z.string())
+      .optional()
+      .describe('Optional list of items that are explicitly out of scope for this task'),
+    acceptanceCriteria: z
+      .array(z.string())
+      .optional()
+      .describe('Optional checklist of conditions that must be true before the task is done'),
+    verificationNotes: z
+      .string()
+      .optional()
+      .describe('Optional verification guidance for whoever validates this task'),
     activeForm: z
       .string()
       .optional()
@@ -77,16 +132,43 @@ export const TaskCreateTool = buildTool({
   renderToolUseMessage() {
     return null
   },
-  async call({ subject, description, activeForm, metadata }, context) {
-    const taskId = await createTask(getTaskListId(), {
+  async call(
+    {
       subject,
       description,
+      inScope,
+      outOfScope,
+      acceptanceCriteria,
+      verificationNotes,
+      activeForm,
+      metadata,
+    },
+    context,
+  ) {
+    const structuredMetadata = {
+      ...(metadata ?? {}),
+      ...(inScope ? { inScope } : {}),
+      ...(outOfScope ? { outOfScope } : {}),
+      ...(acceptanceCriteria ? { acceptanceCriteria } : {}),
+      ...(verificationNotes ? { verificationNotes } : {}),
+    }
+
+    const taskId = await createTask(getTaskListId(), {
+      subject,
+      description: buildStructuredDescription({
+        description,
+        inScope,
+        outOfScope,
+        acceptanceCriteria,
+        verificationNotes,
+      }),
       activeForm,
       status: 'pending',
       owner: undefined,
       blocks: [],
       blockedBy: [],
-      metadata,
+      metadata:
+        Object.keys(structuredMetadata).length > 0 ? structuredMetadata : undefined,
     })
 
     const blockingErrors: string[] = []

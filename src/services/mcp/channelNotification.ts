@@ -10,10 +10,9 @@
  * The model sees where the message came from and decides which tool to reply
  * with (the channel's MCP tool, SendUserMessage, or both).
  *
- * feature('KAIROS') || feature('KAIROS_CHANNELS'). Runtime gate tengu_harbor.
- * Requires claude.ai OAuth auth — API key users are blocked until
- * console gets a channelsEnabled admin surface. Teams/Enterprise orgs
- * must explicitly opt in via channelsEnabled: true in managed settings.
+ * feature('KAIROS') || feature('KAIROS_CHANNELS'). Upstream marketplace
+ * channels are also gated by tengu_harbor. Doge self-hosted explicit
+ * `server:*` channels can bypass those upstream platform checks.
  */
 
 import type { ServerCapabilities } from '@modelcontextprotocol/sdk/types.js'
@@ -27,6 +26,7 @@ import {
 import { lazySchema } from '../../utils/lazySchema.js'
 import { parsePluginIdentifier } from '../../utils/plugins/pluginIdentifier.js'
 import { getSettingsForSource } from '../../utils/settings/settings.js'
+import { isDogeChannelSupportEnabled } from '../../utils/feishuChannel/setup.js'
 import { escapeXmlAttr } from '../../utils/xml.js'
 import {
   type ChannelAllowlistEntry,
@@ -175,10 +175,10 @@ export function findChannelEntry(
 /**
  * Gate an MCP server's channel-notification path. Caller checks
  * feature('KAIROS') || feature('KAIROS_CHANNELS') first (build-time
- * elimination). Gate order: capability → runtime gate (tengu_harbor) →
- * auth (OAuth only) → org policy → session --channels → allowlist.
- * API key users are blocked at the auth layer — channels requires
- * claude.ai auth; console orgs have no admin opt-in surface yet.
+ * elimination). Gate order for upstream marketplace plugins:
+ * capability → session --channels → runtime gate (tengu_harbor) →
+ * auth (OAuth only) → org policy → allowlist.
+ * Explicit Doge `server:*` channels short-circuit after session opt-in.
  *
  *   skip      Not a channel server, or managed org hasn't opted in, or
  *             not in session --channels. Connection stays up; handler
@@ -205,9 +205,27 @@ export function gateChannelServer(
     }
   }
 
-  // Overall runtime gate. After capability so normal MCP servers never hit
-  // this path. Before auth/policy so the killswitch works regardless of
-  // session state.
+  // User-level session opt-in. A server must be explicitly listed in
+  // --channels to push inbound this session — protects against a trusted
+  // server surprise-adding the capability.
+  const entry = findChannelEntry(serverName, getAllowedChannels())
+  if (!entry) {
+    return {
+      action: 'skip',
+      kind: 'session',
+      reason: `server ${serverName} not in --channels list for this session`,
+    }
+  }
+
+  // Doge self-hosted channels are explicitly trusted by server name in
+  // --channels and do not rely on Anthropic marketplace/OAuth plumbing.
+  if (entry.kind === 'server' && isDogeChannelSupportEnabled()) {
+    return { action: 'register' }
+  }
+
+  // Overall runtime gate. After session so explicit Doge self-hosted server
+  // channels can bypass the upstream GrowthBook killswitch, while marketplace
+  // plugin channels still honor it.
   if (!isChannelsEnabled()) {
     return {
       action: 'skip',
@@ -241,18 +259,6 @@ export function gateChannelServer(
       kind: 'policy',
       reason:
         'channels not enabled by org policy (set channelsEnabled: true in managed settings)',
-    }
-  }
-
-  // User-level session opt-in. A server must be explicitly listed in
-  // --channels to push inbound this session — protects against a trusted
-  // server surprise-adding the capability.
-  const entry = findChannelEntry(serverName, getAllowedChannels())
-  if (!entry) {
-    return {
-      action: 'skip',
-      kind: 'session',
-      reason: `server ${serverName} not in --channels list for this session`,
     }
   }
 

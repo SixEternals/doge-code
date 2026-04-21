@@ -19,7 +19,9 @@
     "start": "NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}127.0.0.1,localhost,::1\" no_proxy=\"${no_proxy:+$no_proxy,}127.0.0.1,localhost,::1\" bun run ./src/bootstrap-entry.ts",
     "version": "bun run ./src/bootstrap-entry.ts --version",
     "dev:restore-check": "bun run ./src/dev-entry.ts",
-    "bridge:github-models": "NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}127.0.0.1,localhost,::1\" no_proxy=\"${no_proxy:+$no_proxy,}127.0.0.1,localhost,::1\" bun run ./src/dev/github-models-anthropic-bridge.ts"
+    "bridge:github-models": "NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}127.0.0.1,localhost,::1\" no_proxy=\"${no_proxy:+$no_proxy,}127.0.0.1,localhost,::1\" bun run ./src/dev/github-models-anthropic-bridge.ts",
+    "bridge:codex": "NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}127.0.0.1,localhost,::1\" no_proxy=\"${no_proxy:+$no_proxy,}127.0.0.1,localhost,::1\" bun run ./src/dev/codex-chat-anthropic-bridge.ts",
+    "feishu:mcp": "bun run ./src/bootstrap-entry.ts --feishu-channel-mcp"
   },
   "dependencies": {
     "@alcalzone/ansi-tokenize": "*",
@@ -34,6 +36,7 @@
     "@aws-sdk/client-bedrock-runtime": "*",
     "@commander-js/extra-typings": "*",
     "@growthbook/growthbook": "*",
+    "@larksuiteoapi/node-sdk": "^1.60.0",
     "@modelcontextprotocol/sdk": "*",
     "@opentelemetry/api": "*",
     "@opentelemetry/api-logs": "*",
@@ -68,6 +71,7 @@
     "ink": "*",
     "jsonc-parser": "*",
     "lodash-es": "*",
+    "lodash.pickby": "^4.6.0",
     "lru-cache": "*",
     "marked": "*",
     "modifiers-napi": "file:./shims/modifiers-napi",
@@ -97,5 +101,9 @@
     "xss": "*",
     "yaml": "*",
     "zod": "*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.2",
+    "typescript": "5.9.3"
   }
 }

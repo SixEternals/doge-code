@@ -154,6 +154,51 @@ curl --noproxy '*' http://127.0.0.1:8787/healthz
 - 这样在系统开着全局代理时，Doge 访问本地 `127.0.0.1:8787` 不会再被错误转发到代理
 - 这是为本地桥接场景加的兼容处理；不会影响正常的非 loopback 网络请求
 
+### 接入飞书
+
+`Doge Code` 现在可以把飞书作为一个本地 MCP channel 接进来，复用现有的 `notifications/claude/channel` 通道，不需要你额外起公网 webhook。
+
+飞书侧建议按这个方式配置：
+
+- 创建企业自建应用
+- 开启机器人能力
+- 开启长连接模式（WebSocket / Long Connection）
+- 订阅事件 `im.message.receive_v1`
+- 把应用发布到你需要收消息的租户
+
+本地环境变量：
+
+```bash
+export DOGE_FEISHU_APP_ID=cli_xxx
+export DOGE_FEISHU_APP_SECRET=xxx
+
+# 可选。国际版 Lark 用 lark；默认走飞书域名
+# export DOGE_FEISHU_DOMAIN=lark
+
+# 可选。排查连通性时打开 SDK 日志
+# export DOGE_FEISHU_DEBUG=1
+```
+
+启动方式：
+
+```bash
+bun install
+bun run dev --channels server:feishu
+```
+
+说明：
+
+- 只要设置了 `DOGE_FEISHU_APP_ID` 和 `DOGE_FEISHU_APP_SECRET`，Doge 会自动把本地 `feishu` MCP server 注入当前会话
+- `--channels server:feishu` 用来显式允许这个 channel 在当前 session 推送入站消息
+- 入站飞书消息会被包装成 `<channel source="feishu" ...>` 喂给模型
+- 模型如果要回消息，会调用 `feishu_send_message`
+
+单独排查 Feishu MCP：
+
+```bash
+bun run feishu:mcp
+```
+
 ## 说明与免责声明
 
 - 本仓库是 [`Claude Code`](README.md) 的 Fork：[`Doge Code`](README.md)

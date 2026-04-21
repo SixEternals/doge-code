@@ -704,6 +704,13 @@ function writeSSEError(
   })
 }
 
+function isClosedControllerError(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    error.message.includes('Controller is already closed')
+  )
+}
+
 function findSSEBoundary(buffer: string): { index: number; length: number } | null {
   const lf = buffer.indexOf('\n\n')
   const crlf = buffer.indexOf('\r\n\r\n')
@@ -1257,12 +1264,26 @@ async function handleStreamingCopilotMessages(
       const safeClose = () => {
         if (closed) return
         closed = true
-        controller.close()
+        try {
+          controller.close()
+        } catch (error) {
+          if (!isClosedControllerError(error)) {
+            throw error
+          }
+        }
       }
 
       const safeError = (message: string) => {
         if (closed) return
-        writeSSEError(controller, message)
+        try {
+          writeSSEError(controller, message)
+        } catch (error) {
+          if (isClosedControllerError(error)) {
+            closed = true
+            return
+          }
+          throw error
+        }
       }
 
       child.stderr.setEncoding('utf8')

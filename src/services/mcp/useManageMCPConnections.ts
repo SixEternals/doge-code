@@ -60,6 +60,8 @@ import {
   useSetAppState,
 } from '../../state/AppState.js'
 import { errorMessage } from '../../utils/errors.js'
+import { getFeishuChatSessionBinding } from '../../utils/feishuChannel/chatSessionRouter.js'
+import { isDogeChannelSupportEnabled } from '../../utils/feishuChannel/setup.js'
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { logMCPDebug, logMCPError } from '../../utils/log.js'
 import { enqueue } from '../../utils/messageQueueManager.js'
@@ -169,7 +171,9 @@ export function useManageMCPConnections(
     null,
   )
   if (
-    (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
+    (feature('KAIROS') ||
+      feature('KAIROS_CHANNELS') ||
+      isDogeChannelSupportEnabled()) &&
     channelPermCallbacksRef.current === null
   ) {
     channelPermCallbacksRef.current = createChannelPermissionCallbacks()
@@ -177,7 +181,11 @@ export function useManageMCPConnections(
   // Store callbacks in AppState so interactiveHandler.ts can reach them via
   // ctx.toolUseContext.getAppState(). One-time set — the ref is stable.
   useEffect(() => {
-    if (feature('KAIROS') || feature('KAIROS_CHANNELS')) {
+    if (
+      feature('KAIROS') ||
+      feature('KAIROS_CHANNELS') ||
+      isDogeChannelSupportEnabled()
+    ) {
       const callbacks = channelPermCallbacksRef.current
       if (!callbacks) return
       // GrowthBook runtime gate — separate from channels so channels can
@@ -470,7 +478,11 @@ export function useManageMCPConnections(
           // Channel push: notifications/claude/channel → enqueue().
           // Gate decides whether to register the handler; connection stays
           // up either way (allowedMcpServers controls that).
-          if (feature('KAIROS') || feature('KAIROS_CHANNELS')) {
+          if (
+            feature('KAIROS') ||
+            feature('KAIROS_CHANNELS') ||
+            isDogeChannelSupportEnabled()
+          ) {
             const gate = gateChannelServer(
               client.name,
               client.capabilities,
@@ -508,6 +520,12 @@ export function useManageMCPConnections(
                   ChannelMessageNotificationSchema(),
                   async notification => {
                     const { content, meta } = notification.params
+                    const feishuChatId =
+                      client.name === 'feishu' ? meta?.chat_id : undefined
+                    const targetSessionId = feishuChatId
+                      ? (await getFeishuChatSessionBinding(feishuChatId))
+                          ?.sessionId
+                      : undefined
                     logMCPDebug(
                       client.name,
                       `notifications/claude/channel: ${content.slice(0, 80)}`,
@@ -527,6 +545,11 @@ export function useManageMCPConnections(
                       isMeta: true,
                       origin: { kind: 'channel', server: client.name },
                       skipSlashCommands: true,
+                      sessionRoutingKey: feishuChatId
+                        ? `feishu:${feishuChatId}`
+                        : undefined,
+                      feishuChatId,
+                      targetSessionId,
                     })
                   },
                 )

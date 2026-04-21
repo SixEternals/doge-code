@@ -8,7 +8,8 @@ export function getPrompt(): string {
     : ''
 
   const teammateTips = isAgentSwarmsEnabled()
-    ? `- Include enough detail in the description for another agent to understand and complete the task
+    ? `- Include enough detail in the description for another agent to understand and complete the task without extra hidden context
+- Prefer one task per workstream: research, implementation, review, and verification should usually be separate tasks
 - New tasks are created with status 'pending' and no owner - use TaskUpdate with the \`owner\` parameter to assign them
 `
     : ''
@@ -42,15 +43,26 @@ NOTE that you should not use this tool if there is only one trivial task to do. 
 ## Task Fields
 
 - **subject**: A brief, actionable title in imperative form (e.g., "Fix authentication bug in login flow")
-- **description**: What needs to be done
+- **description**: What needs to be done, including scope, key files or subsystems when known, and the acceptance criteria
+- **inScope** (optional): Explicit bullets for what this task covers
+- **outOfScope** (optional): Explicit bullets for what this task should not cover
+- **acceptanceCriteria** (optional): Checklist items that define "done"
+- **verificationNotes** (optional): Notes for the reviewer or verifier about how to validate the outcome
 - **activeForm** (optional): Present continuous form shown in the spinner when the task is in_progress (e.g., "Fixing authentication bug"). If omitted, the spinner shows the subject instead.
 
 All tasks are created with status \`pending\`.
 
 ## Tips
 
+- Create tasks only after you understand the spec well enough to write a bounded handoff
 - Create tasks with clear, specific subjects that describe the outcome
+- In the description, include:
+  - why this task exists
+  - what is in scope and out of scope
+  - what "done" looks like
+- Use the structured fields when possible instead of burying everything in one paragraph
 - After creating tasks, use TaskUpdate to set up dependencies (blocks/blockedBy) if needed
+- For multi-agent work, create a separate verification task rather than folding verification into implementation
 ${teammateTips}- Check TaskList first to avoid creating duplicate tasks
 `
 }
